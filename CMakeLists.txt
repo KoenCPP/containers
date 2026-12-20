@@ -4,7 +4,8 @@ project(containers LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_executable(containers main.cpp vector.hpp unordered_map.hpp)
+add_executable(containers main.cpp
+    vector.hpp deque.hpp forward_list.hpp map.hpp unordered_map.hpp)
 
 if(MSVC)
     target_compile_options(containers PRIVATE /W4 /permissive-)

@@ -1,8 +1,12 @@
+#include "deque.hpp"
+#include "forward_list.hpp"
+#include "map.hpp"
 #include "unordered_map.hpp"
 #include "vector.hpp"
 
 #include <algorithm>
 #include <cstdint>
+#include <functional>
 #include <iostream>
 #include <iterator>
 #include <ranges>
@@ -19,6 +23,13 @@ static_assert(std::is_convertible_v<VI::iterator, VI::const_iterator>);
 static_assert(!std::is_convertible_v<VI::const_iterator, VI::iterator>);
 static_assert(!std::is_constructible_v<VI::iterator, int*>);
 static_assert(sizeof(VI::iterator) == sizeof(int*));
+
+template <typename C>
+void print(const char* label, const C& c) {
+    std::cout << "  " << label;
+    for (const auto& x : c) std::cout << x << ' ';
+    std::cout << "(size " << c.size() << ")\n";
+}
 
 template <typename V>
 void show(const char* label, const V& v) {
@@ -135,7 +146,64 @@ void unordered_map_demo() {
     std::cout << "  copy has " << copy.size() << ", original still " << votes.size() << '\n';
 }
 
+void map_demo() {
+    std::cout << "\n== map ==\n";
+
+    koen::map<std::string, int> votes{{"mango", 2}, {"apple", 1}, {"pear", 1}};
+    votes["cherry"] = 3;
+
+    for (const auto& [fruit, n] : votes)   // in-order, so sorted
+        std::cout << "  " << fruit << " -> " << n << '\n';
+
+    for (auto pos = votes.begin(); pos != votes.end();)
+        pos = (pos->second < 2) ? votes.erase(pos) : std::next(pos);
+    std::cout << "  after erasing single votes: size " << votes.size()
+              << ", largest key " << (--votes.end())->first << '\n';
+}
+
+void deque_demo() {
+    std::cout << "\n== deque ==\n";
+
+    koen::deque<int> d;
+    for (int i = 1; i <= 4; ++i) { d.push_back(i); d.push_front(-i); }
+    print("push both ends:    ", d);
+
+    d.insert(d.begin() + 4, 0);
+    d.erase(d.begin(), d.begin() + 2);
+    print("insert, erase:     ", d);
+
+    std::sort(d.begin(), d.end(), std::greater<>{});   // random-access iterators
+    print("sorted descending: ", d);
+
+    koen::deque<std::string> big;
+    for (int i = 0; i < 1000; ++i) big.push_front(std::to_string(i));
+    std::cout << "  1000 push_fronts of strings: " << big.allocated_blocks()
+              << " blocks, map of " << big.map_capacity() << ", front " << big.front() << '\n';
+}
+
+void forward_list_demo() {
+    std::cout << "\n== forward_list ==\n";
+
+    koen::forward_list<int> l{1, 2, 3};
+    l.push_front(0);
+    l.push_back(4);
+    print("push both ends:    ", l);
+    l.reverse();
+    print("reverse:           ", l);
+    l.pop_front();
+    l.pop_back();
+    print("pop both ends:     ", l);
+
+    koen::forward_list<int> big;
+    for (int i = 0; i < 1'000'000; ++i) big.push_back(i);
+    big.reverse();
+    std::cout << "  a million nodes: front " << big.front() << ", back " << big.back() << '\n';
+}   // big dies here, iteratively
+
 int main() {
     vector_demo();
     unordered_map_demo();
+    map_demo();
+    deque_demo();
+    forward_list_demo();
 }
