@@ -1,0 +1,13 @@
+# Build output
+build/
+*.exe
+*.obj
+*.pdb
+*.ilk
+*.o
+
+# Editor / OS noise
+.vs/
+.vscode/
+Thumbs.db
+desktop.ini
