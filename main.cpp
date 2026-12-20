@@ -1,0 +1,141 @@
+#include "unordered_map.hpp"
+#include "vector.hpp"
+
+#include <algorithm>
+#include <cstdint>
+#include <iostream>
+#include <iterator>
+#include <ranges>
+#include <sstream>
+#include <string>
+
+// the iterators are the real thing, checked at compile time
+using VI = koen::vector<int>;
+static_assert(std::contiguous_iterator<VI::iterator>);
+static_assert(std::contiguous_iterator<VI::const_iterator>);
+static_assert(std::ranges::contiguous_range<VI>);
+static_assert(std::is_same_v<std::iter_value_t<VI::const_iterator>, int>);
+static_assert(std::is_convertible_v<VI::iterator, VI::const_iterator>);
+static_assert(!std::is_convertible_v<VI::const_iterator, VI::iterator>);
+static_assert(!std::is_constructible_v<VI::iterator, int*>);
+static_assert(sizeof(VI::iterator) == sizeof(int*));
+
+template <typename V>
+void show(const char* label, const V& v) {
+    std::cout << "  " << label;
+    for (const auto& x : v) std::cout << x << ' ';
+    std::cout << "(size " << v.size() << ", cap " << v.capacity() << ")\n";
+}
+
+struct alignas(64) Over { int x; };
+
+void vector_demo() {
+    std::cout << "== vector ==\n";
+
+    koen::vector<int> braces{3, 0};   // list ctor: {3, 0}
+    koen::vector<int> parens(3, 0);   // fill ctor: three zeros
+    show("vector<int>{3, 0}: ", braces);
+    show("vector<int>(3, 0): ", parens);
+
+    koen::vector<int> v;
+    for (int i = 1; i <= 8; ++i) v.push_back(i);
+    show("eight push_backs:  ", v);
+
+    koen::vector<int> copy = v;
+    copy[0] = 999;
+    std::cout << "  copy[0] = " << copy[0] << ", v[0] still " << v[0] << '\n';
+
+    koen::vector<int> moved = std::move(v);
+    std::cout << "  after move: moved.size() = " << moved.size()
+              << ", v.size() = " << v.size() << '\n';
+
+    koen::vector<std::string> words;
+    words.emplace_back(5, 'a');
+    words.push_back("hello");
+    show("emplace_back:      ", words);
+
+    koen::vector<int> r = {1, 2, 3};
+    r.resize(6);
+    show("resize(6):         ", r);
+    r.resize(2);
+    show("resize(2):         ", r);
+
+    koen::vector<int> s = {10, 20, 40};
+    s.insert(s.begin() + 2, 30);
+    s.erase(s.begin());
+    show("insert, erase:     ", s);
+
+    koen::vector<int> p1 = {1, 2, 3}, p2 = {1, 2, 4};
+    std::cout << std::boolalpha
+              << "  {1,2,3} < {1,2,4}: " << (p1 < p2)
+              << ", == : " << (p1 == p2) << '\n';
+
+    // arguments that point into the vector itself survive reallocation
+    koen::vector<int> sr = {7};
+    sr.push_back(sr[0]);
+    koen::vector<int> si = {10, 20, 30, 40};
+    si.insert(si.begin(), si[2]);
+    koen::vector<std::string> sz = {"keep"};
+    sz.resize(3, sz[0]);
+    show("push_back(v[0]):   ", sr);
+    show("insert(begin, v[2]): ", si);
+    show("resize(3, v[0]):   ", sz);
+
+    koen::vector<Over> ov;
+    ov.push_back(Over{42});
+    std::cout << "  &ov[0] % 64 = " << reinterpret_cast<std::uintptr_t>(&ov[0]) % 64 << '\n';
+
+    // the standard library takes our iterators
+    koen::vector<int> lib = {5, 3, 9, 1, 7};
+    std::sort(lib.begin(), lib.end());
+    show("std::sort:         ", lib);
+    std::cout << "  ranges::find(7) at index " << (std::ranges::find(lib, 7) - lib.begin()) << '\n';
+    std::cout << "  reversed: ";
+    for (auto it = lib.rbegin(); it != lib.rend(); ++it) std::cout << *it << ' ';
+    std::cout << '\n';
+
+    // range constructor from an input-only iterator (braces: parentheses would be a function declaration)
+    std::istringstream text("40 50 60");
+    koen::vector<int> from_stream{std::istream_iterator<int>(text), std::istream_iterator<int>()};
+    show("from istream:      ", from_stream);
+
+    koen::vector<int> five(5);
+    five.assign({4, 5, 6});
+    five.insert(five.begin() + 1, 2, 0);
+    five.insert(five.end(), from_stream.begin(), from_stream.end());
+    five.insert(five.begin() + 3, five.begin(), five.begin() + 2);   // from itself
+    show("assign + inserts:  ", five);
+    five.shrink_to_fit();
+    show("shrink_to_fit:     ", five);
+}
+
+void unordered_map_demo() {
+    std::cout << "\n== unordered_map ==\n";
+
+    koen::unordered_map<std::string, int> votes{{"mango", 2}, {"apple", 1}, {"pear", 1}};
+    votes["cherry"] = 3;
+
+    auto [it, inserted] = votes.insert({"mango", 999});   // already there
+    std::cout << "  re-insert mango: inserted=" << std::boolalpha << inserted
+              << ", value still " << it->second << '\n';
+
+    for (const auto& [fruit, n] : votes)   // order is whatever the hashes say
+        std::cout << "  " << fruit << " -> " << n << '\n';
+
+    std::cout << "  contains(durian): " << votes.contains("durian") << '\n';
+
+    for (auto pos = votes.begin(); pos != votes.end();)
+        pos = (pos->second < 2) ? votes.erase(pos) : std::next(pos);
+    std::cout << "  after erasing single votes: size " << votes.size()
+              << ", buckets " << votes.bucket_count()
+              << ", load " << votes.load_factor() << '\n';
+
+    koen::unordered_map<std::string, int> copy = votes;
+    copy["kiwi"] = 5;
+    std::cout << "  copy has " << copy.size() << ", original still " << votes.size() << '\n';
+}
+
+int main() {
+    vector_demo();
+    unordered_map_demo();
+}

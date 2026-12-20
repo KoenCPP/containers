@@ -1,14 +1,14 @@
-// A small hash map with separate chaining, in the spirit of std::unordered_map.
-// Build: g++ -std=c++20 -Wall -Wextra -o umap unordered_map.cpp
+// A hash map with separate chaining, in the spirit of std::unordered_map.
+// Every element lives in its own heap node owned by a unique_ptr; a raw
+// back-pointer makes unlinking O(1).
+#pragma once
 
 #include <cstddef>
 #include <functional>
 #include <initializer_list>
-#include <iostream>
 #include <iterator>
 #include <memory>
 #include <stdexcept>
-#include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -252,31 +252,3 @@ private:
 };
 
 }  // namespace koen
-
-int main() {
-    koen::unordered_map<std::string, int> votes{{"mango", 2}, {"apple", 1}, {"pear", 1}};
-
-    votes["cherry"] = 3;
-
-    auto [it, inserted] = votes.insert({"mango", 999});  // already there
-    std::cout << "re-insert mango: inserted=" << std::boolalpha << inserted
-              << ", value still " << it->second << "\n\n";
-
-    for (const auto& [fruit, n] : votes)  // order is whatever the hashes say
-        std::cout << fruit << " -> " << n << '\n';
-
-    if (!votes.contains("durian"))
-        std::cout << "\nno durian (find/contains never insert)\n";
-
-    for (auto pos = votes.begin(); pos != votes.end();)
-        pos = (pos->second < 2) ? votes.erase(pos) : std::next(pos);
-    std::cout << "after erasing single votes, size = " << votes.size() << '\n';
-
-    std::cout << "bucket_count = " << votes.bucket_count()
-              << ", load_factor = " << votes.load_factor() << '\n';
-
-    koen::unordered_map<std::string, int> copy = votes;
-    copy["kiwi"] = 5;
-    std::cout << "copy has " << copy.size() << " entries, original still has "
-              << votes.size() << " (deep copy, not aliased)\n";
-}

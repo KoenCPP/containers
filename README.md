@@ -1,21 +1,42 @@
-# Containers
+# containers
 
-Small re-implementations of standard library containers, written to learn how
-they work on the inside. Each file is self-contained and ends with a short demo
-in `main`.
+A from-scratch reimplementation of a few C++ standard library containers,
+header-only, in namespace `koen`. Written to understand how they work on the
+inside, not to replace the real thing.
 
-## unordered_map
+## What's implemented
 
-A hash map with separate chaining, in the spirit of `std::unordered_map`. Each
-element lives in its own heap node owned by a `unique_ptr`, with a raw
-back-pointer for O(1) unlinking. Supports `insert`, `operator[]`, `at`, `find`,
-`contains`, `erase` by key or iterator, forward iteration, deep copy and move,
-and doubles the bucket count once the load factor passes 1.
+- `vector.hpp`: `koen::vector<T>`. A raw aligned buffer plus a size, with an
+  iterator class that satisfies `std::contiguous_iterator`, so `std::sort`,
+  `std::ranges` and friends accept it. Geometric growth, copy-and-swap
+  assignment, `insert`/`emplace`/`erase` of single elements and ranges,
+  `assign`, `resize`, `reserve`, `shrink_to_fit`, `==` and `<=>`. Strong
+  exception guarantee on every growing path, and arguments that point into
+  the vector itself (`v.push_back(v[0])`) survive reallocation.
+- `unordered_map.hpp`: `koen::unordered_map<Key, T, Hash, KeyEqual>`. A hash
+  map with separate chaining; every element lives in its own heap node owned
+  by a `unique_ptr`, with a raw back-pointer for O(1) unlinking. `insert`,
+  `operator[]`, `at`, `find`, `contains`, `erase` by key or iterator, forward
+  iteration, deep copy and move, rehash at load factor 1.
+
+`main.cpp` runs a short demo of each.
+
+## Goals and non-goals
+
+The goal is readable code that gets ownership, exception safety and the
+iterator machinery right. No allocators, no hash-policy tuning, no attempt to
+match the performance of libstdc++ or the MSVC STL.
 
 ## Build
 
-Any C++20 compiler will do, no dependencies.
+Any C++20 compiler, no dependencies.
 
 ```sh
-g++ -std=c++20 -Wall -Wextra -o umap unordered_map.cpp && ./umap
+g++ -std=c++20 -Wall -Wextra -fsanitize=address,undefined main.cpp -o containers && ./containers
+```
+
+Or with CMake:
+
+```sh
+cmake -B build && cmake --build build --config Release
 ```
