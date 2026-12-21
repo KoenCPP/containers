@@ -2,6 +2,7 @@
 #include "deque.hpp"
 #include "forward_list.hpp"
 #include "map.hpp"
+#include "ring_buffer.hpp"
 #include "unordered_map.hpp"
 #include "vector.hpp"
 
@@ -13,6 +14,8 @@
 #include <ranges>
 #include <sstream>
 #include <string>
+#include <thread>
+#include <vector>
 
 // the iterators are the real thing, checked at compile time
 using VI = koen::vector<int>;
@@ -234,6 +237,37 @@ void forward_list_demo() {
     std::cout << "  a million nodes: front " << big.front() << ", back " << big.back() << '\n';
 }   // big dies here, iteratively
 
+void ring_buffer_demo() {
+    std::cout << "\n== ring_buffer ==\n";
+
+    koen::ring_buffer<int, 4> rb{1, 2, 3};
+    rb.push(4);
+    rb.push(5);                            // full: 1 is overwritten
+    std::cout << "  push 1..5 into capacity 4: ";
+    for (std::size_t i = 0; i < rb.size(); ++i) std::cout << rb.get_by_value(i) << ' ';
+    std::cout << "(front " << rb.blocking_front() << ", back " << rb.blocking_back()
+              << ", full " << std::boolalpha << rb.full() << ")\n";
+
+    try {
+        rb.get_by_value(4);
+    } catch (const std::out_of_range& e) {
+        std::cout << "  get_by_value(4): " << e.what() << '\n';
+    }
+
+    // a consumer blocks on the empty buffer until the producer pushes
+    koen::ring_buffer<int, 8> queue;
+    std::vector<int> received;
+    {
+        std::jthread consumer([&] {
+            for (int i = 0; i < 5; ++i) received.push_back(queue.blocking_pop());
+        });
+        for (int i = 10; i < 15; ++i) queue.push(i);
+    }   // consumer joins here
+    std::cout << "  consumer popped: ";
+    for (int x : received) std::cout << x << ' ';
+    std::cout << "(queue empty " << queue.empty() << ")\n";
+}
+
 int main() {
     array_demo();
     vector_demo();
@@ -241,4 +275,5 @@ int main() {
     map_demo();
     deque_demo();
     forward_list_demo();
+    ring_buffer_demo();
 }
