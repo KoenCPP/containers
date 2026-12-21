@@ -1,3 +1,4 @@
+#include "array.hpp"
 #include "deque.hpp"
 #include "forward_list.hpp"
 #include "map.hpp"
@@ -24,6 +25,14 @@ static_assert(!std::is_convertible_v<VI::const_iterator, VI::iterator>);
 static_assert(!std::is_constructible_v<VI::iterator, int*>);
 static_assert(sizeof(VI::iterator) == sizeof(int*));
 
+// array works during constant evaluation and is exactly its elements
+constexpr koen::array<int, 3> ca{1, 2, 3};
+static_assert(ca.size() == 3 && !ca.empty());
+static_assert(ca[0] == 1 && ca.front() == 1 && ca.back() == 3);
+static_assert(ca == koen::array<int, 3>{1, 2, 3});
+static_assert(std::is_aggregate_v<koen::array<int, 3>>);
+static_assert(sizeof(koen::array<int, 4>) == 4 * sizeof(int));
+
 template <typename C>
 void print(const char* label, const C& c) {
     std::cout << "  " << label;
@@ -40,8 +49,33 @@ void show(const char* label, const V& v) {
 
 struct alignas(64) Over { int x; };
 
+void array_demo() {
+    std::cout << "== array ==\n";
+
+    koen::array<int, 5> a{4, 1, 3};        // unlisted elements are value-initialized
+    print("array<int, 5>{4, 1, 3}: ", a);
+
+    koen::array<int, 5> b = a;             // rule of zero: element-wise copy
+    b[0] = 99;
+    std::cout << "  b[0] = " << b[0] << ", a[0] still " << a[0]
+              << ", a == b: " << std::boolalpha << (a == b) << '\n';
+
+    a = koen::array<int, 5>{4, 1, 3, 5, 2};
+    std::sort(a.begin(), a.end());         // pointers are iterators
+    print("std::sort:         ", a);
+
+    try {
+        a.at(5) = 0;
+    } catch (const std::out_of_range& e) {
+        std::cout << "  at(5): " << e.what() << '\n';
+    }
+
+    a.fill(7);
+    print("fill(7):           ", a);
+}
+
 void vector_demo() {
-    std::cout << "== vector ==\n";
+    std::cout << "\n== vector ==\n";
 
     koen::vector<int> braces{3, 0};   // list ctor: {3, 0}
     koen::vector<int> parens(3, 0);   // fill ctor: three zeros
@@ -201,6 +235,7 @@ void forward_list_demo() {
 }   // big dies here, iteratively
 
 int main() {
+    array_demo();
     vector_demo();
     unordered_map_demo();
     map_demo();
